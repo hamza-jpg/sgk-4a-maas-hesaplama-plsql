@@ -11,7 +11,8 @@
 --   A. GELIR_VERGISI_HESAPLA: ödev örnekleri, dilim sınırları, açık uçlu
 --      son dilim, hata kodları
 --   B. 2026 bordroları: satır sayıları, ödev Bölüm 7 değerleri, istisna,
---      tüm satırlarda formül tutarlılığı, Ekim 2026 rapor sırası
+--      tüm satırlarda formül tutarlılığı, Ekim 2026 rapor sırası,
+--      Türkçe karakterlerin bozulmadan kaydedilmesi
 --   C. MAAS_HESAPLA hata yolları: mükerrer dönem, geçersiz parametre,
 --      sıra dışı ay, yarım kalan dönemin geri alınması
 --
@@ -207,6 +208,14 @@ BEGIN
      WHERE sira <= 3;
     kontrol('B22 Ekim 2026 ilk 3: 000120, 000106, 000116',
             v_metin = '000120,000106,000116', 'gercek=' || v_metin);
+
+    -- Türkçe karakterler doğru kaydedilmiş mi? (istemci kodlamasından bağımsız UNISTR ile)
+    SELECT COUNT(*) INTO v_n
+      FROM personel
+     WHERE (sicil_no = '000120' AND ad || ' ' || soyad = UNISTR('B\00FC\015Fra Erdo\011Fan'))
+        OR (sicil_no = '000111' AND ad || ' ' || soyad = UNISTR('Can \00D6zt\00FCrk'))
+        OR (sicil_no = '000119' AND ad || ' ' || soyad = UNISTR('Tar\0131k Bulut'));
+    esit('B23 Turkce karakterli adlar bozulmadan kaydedildi', v_n, 3);
 
     -- ======================================================================
     -- C. MAAS_HESAPLA HATA YOLLARI

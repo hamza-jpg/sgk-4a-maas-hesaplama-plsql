@@ -9,7 +9,7 @@ Verilen **yıl** ve **ay** için personelin SGK, işsizlik, gelir vergisi (küm�
 | `GELIR_VERGISI_HESAPLA` (function) | `sql/03_gelir_vergisi_hesapla.sql` | Kümülatif matraha göre aylık gelir vergisini **parçalı dilim geçişiyle** hesaplar |
 | `MAAS_HESAPLA(p_YIL, p_AY)` (procedure) | `sql/04_maas_hesapla.sql` | O yıl sözleşmesi olan tüm personelin aylık bordrosunu hesaplar ve `BORDRO`'ya yazar |
 | Ekim 2026 raporu (`SELECT`) | `sql/05_calistir_ve_raporla.sql` | Ocak–Aralık 2026 hesaplandıktan sonra Ekim'de en yüksek maaşı alan ilk 3 personeli listeler |
-| Otomatik testler | `sql/06_testler.sql` | 47 test: ödev örnekleri, dilim sınırları, tüm satırlarda formül tutarlılığı, hata senaryoları |
+| Otomatik testler | `sql/06_testler.sql` | 48 test: ödev örnekleri, dilim sınırları, tüm satırlarda formül tutarlılığı, Türkçe karakterler, hata senaryoları |
 
 ---
 
@@ -30,7 +30,7 @@ docker compose exec -T oracle sqlplus -s -L bordro/bordro@//localhost/FREEPDB1 @
 ```text
 [PASS] C12 Cagiranin commit edilmemis isi korundu
 ------------------------------------------------------------
-TEST SONUCU: 47/47 basarili
+TEST SONUCU: 48/48 basarili
 
 Tum adimlar basariyla tamamlandi.
 ```
@@ -44,13 +44,33 @@ Herhangi bir adımda SQL hatası olursa ya da bir test başarısız olursa işle
 
 ### Docker olmadan (mevcut bir Oracle veritabanında)
 
-`sql/` klasöründe SQL*Plus veya SQLcl ile:
+Scriptler UTF-8'dir ve personel adlarında Türkçe karakterler vardır. SQL*Plus'ta istemci karakter seti UTF-8 olarak ayarlanmalıdır; aksi halde adlar veritabanına bozuk yazılır. Bu durumda `02_seed_data.sql` veri yüklemeden önce `ORA-20902` ile durur.
+
+**SQL*Plus** (`sql/` klasöründe):
+
+```powershell
+# PowerShell
+$env:NLS_LANG = "AMERICAN_AMERICA.AL32UTF8"
+sqlplus kullanici/sifre@//host:1521/servis "@00_hepsini_calistir.sql"
+```
 
 ```sh
+# bash
+export NLS_LANG=AMERICAN_AMERICA.AL32UTF8
 sqlplus kullanici/sifre@//host:1521/servis @00_hepsini_calistir.sql
 ```
 
-SQL Developer kullanılıyorsa `01`–`06` dosyaları sırayla "Run Script" (F5) ile çalıştırılabilir. `01_schema.sql` bağlanılan şemadaki `PERSONEL`, `SOZLESME`, `VERGI_DILIM` ve `BORDRO` tablolarını silip yeniden oluşturur. Sözdizimi Oracle 12c ve sonrasıyla uyumludur (IDENTITY, `FETCH FIRST`); scriptler Oracle 26ai Free üzerinde test edilmiştir.
+**SQLcl** (`sql/` klasöründe; NLS_LANG gerekmez):
+
+```sh
+sql kullanici/sifre@//host:1521/servis @00_hepsini_calistir.sql
+```
+
+SQLcl sonuç tablolarını kendi biçiminde gösterir (`COLUMN ... FORMAT` ayarlarını uygulamaz); hesaplanan değerler aynıdır.
+
+**SQL Developer:** `01`–`06` dosyaları sırayla açılıp "Run Script" (F5) ile çalıştırılabilir. Dosya kodlamasının UTF-8 olduğundan emin olun (Tools > Preferences > Environment > Encoding).
+
+`01_schema.sql` bağlanılan şemadaki `PERSONEL`, `SOZLESME`, `VERGI_DILIM` ve `BORDRO` tablolarını silip yeniden oluşturur. Docker'sız yol Windows'ta SQL*Plus 23.26 (Instant Client) ve SQLcl 26.3 ile test edilmiştir. Sözdizimi Oracle 12c ve sonrasıyla uyumludur (IDENTITY, `FETCH FIRST`); veritabanı tarafında Oracle 26ai Free üzerinde test edilmiştir.
 
 ---
 
@@ -68,7 +88,7 @@ SQL Developer kullanılıyorsa `01`–`06` dosyaları sırayla "Run Script" (F5)
     ├── 03_gelir_vergisi_hesapla.sql # GELIR_VERGISI_HESAPLA fonksiyonu
     ├── 04_maas_hesapla.sql          # MAAS_HESAPLA prosedürü
     ├── 05_calistir_ve_raporla.sql   # 12 aylık bordro üretimi, örnek dökümler, Ekim 2026 raporu
-    └── 06_testler.sql               # 47 otomatik test (PASS/FAIL)
+    └── 06_testler.sql               # 48 otomatik test (PASS/FAIL)
 ```
 
 ---
@@ -207,7 +227,7 @@ Hesaplama ödevde verilen basitleştirilmiş kurallara birebir uyar. Gerçek bir
 | Grup | Kapsam |
 |---|---|
 | **A. Fonksiyon** (13 test) | Ödev örneği (5.800 TL), 180.000 / 190.000 / 200.000 / 240.000 sınır değerleri, 2025 dilimleri, tek ayda üç dilim, açık uçlu son dilim, sıfır matrah, ORA-20010…20013 |
-| **B. 2026 bordroları** (22 test) | 240 satır (12 ay × 20 personel), ödev Bölüm 7 sabit değerleri, Mayıs/Eylül parçalı geçişleri, istisna altı maaş, **240 satırın tamamında** kümülatif matrah, gelir vergisi, net ücret ve maliyet formüllerinin tutarlılığı, Ekim raporu sırası |
+| **B. 2026 bordroları** (23 test) | 240 satır (12 ay × 20 personel), ödev Bölüm 7 sabit değerleri, Mayıs/Eylül parçalı geçişleri, istisna altı maaş, **240 satırın tamamında** kümülatif matrah, gelir vergisi, net ücret ve maliyet formüllerinin tutarlılığı, Ekim raporu sırası, Türkçe karakterlerin bozulmadan kaydedilmesi |
 | **C. Prosedür hata yolları** (12 test) | Mükerrer dönem, geçersiz yıl/ay, sözleşmesiz yıl, sıra dışı ay, yarım kalan dönemin tamamen geri alınması, çağıranın işinin korunması |
 
 ### Örnek hesap: Ahmet Yılmaz (Brüt 52.500 TL, 2026)

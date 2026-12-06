@@ -16,6 +16,24 @@
 
 SET FEEDBACK OFF
 
+-- İstemci karakter seti kontrolü:
+-- Personel adlarında Türkçe karakterler var. İstemci (ör. Windows'ta SQL*Plus)
+-- dosyayı UTF-8 olarak iletmezse adlar veritabanına bozuk yazılır ve bu sonradan
+-- fark edilmez. Bu yüzden veri yüklenmeden önce, dosyadaki Türkçe harfler
+-- istemci kodlamasından bağımsız UNISTR karşılıklarıyla karşılaştırılır.
+-- Hata mesajı bilerek ASCII'dir (bozuk kodlamada da okunabilsin diye).
+BEGIN
+    IF 'ğüşıöçĞÜŞİÖÇ' <> UNISTR('\011F\00FC\015F\0131\00F6\00E7\011E\00DC\015E\0130\00D6\00C7') THEN
+        RAISE_APPLICATION_ERROR(
+            -20902,
+            'Turkce karakterler veritabanina bozuk iletiliyor. SQL*Plus kullaniyorsaniz '
+            || 'calistirmadan once NLS_LANG=AMERICAN_AMERICA.AL32UTF8 ayarlayin '
+            || '(README > Docker olmadan).'
+        );
+    END IF;
+END;
+/
+
 -- 1. PERSONEL Kayıtları (1-10: Hazır Personeller)
 INSERT INTO personel (sicil_no, ad, soyad, dogum_tarihi, tc_no, telefon_no) VALUES ('000101', 'Ahmet',   'Yılmaz',   DATE '1990-05-23', '12345678901', '+905321234567');
 INSERT INTO personel (sicil_no, ad, soyad, dogum_tarihi, tc_no, telefon_no) VALUES ('000102', 'Mehmet',  'Demir',    DATE '1985-11-12', '23456789012', '+905439876543');
