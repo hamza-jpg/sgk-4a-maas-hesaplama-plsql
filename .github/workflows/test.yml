@@ -1,0 +1,28 @@
+name: Oracle testleri
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Kurulum + bordro + testler (Oracle 26ai Free)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Oracle'ı başlat ve hazır olmasını bekle
+        run: docker compose up -d --wait
+
+      - name: Tüm scriptleri ve testleri çalıştır
+        shell: bash
+        run: |
+          docker compose exec -T oracle sqlplus -s -L bordro/bordro@//localhost/FREEPDB1 @00_hepsini_calistir.sql | tee sonuc.txt
+          # SQL*Plus, script dosyası hiç açılamazsa da 0 ile çıkar; bitiş satırı ayrıca aranır
+          grep -q "Tum adimlar basariyla tamamlandi" sonuc.txt
+
+      - name: Hata olursa Oracle loglarını göster
+        if: failure()
+        run: docker compose logs oracle
