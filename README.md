@@ -1,17 +1,75 @@
 # SGK 4-A Personel Maaş Hesaplama Sistemi (Oracle PL/SQL)
 
-Manisa Celal Bayar Üniversitesi (CBÜ) — Veri Tabanı Yönetim Sistemleri (DBMS) dersi **Probel** uygulaması kapsamında **Oracle PL/SQL** ile geliştirilen SGK 4-A personel bordro ve maaş hesaplama projesi.
+[![Oracle testleri](https://github.com/hamza-jpg/sgk-4a-maas-hesaplama-plsql/actions/workflows/test.yml/badge.svg)](https://github.com/hamza-jpg/sgk-4a-maas-hesaplama-plsql/actions/workflows/test.yml)
+
+Verilen **yıl** ve **ay** için personelin SGK, işsizlik, gelir vergisi (kümülatif ve parçalı dilim hesabıyla) ve damga vergisi kesintilerini hesaplayıp `BORDRO` tablosuna yazan Oracle PL/SQL çözümü. Probel'in CBÜ Veri Tabanı Yönetim Sistemleri dersinde verdiği SGK 4-A maaş hesaplama ödevi için hazırlanmıştır.
+
+| Bileşen | Dosya | Görevi |
+|---|---|---|
+| `GELIR_VERGISI_HESAPLA` (function) | `sql/03_gelir_vergisi_hesapla.sql` | Kümülatif matraha göre aylık gelir vergisini **parçalı dilim geçişiyle** hesaplar |
+| `MAAS_HESAPLA(p_YIL, p_AY)` (procedure) | `sql/04_maas_hesapla.sql` | O yıl sözleşmesi olan tüm personelin aylık bordrosunu hesaplar ve `BORDRO`'ya yazar |
+| Ekim 2026 raporu (`SELECT`) | `sql/05_calistir_ve_raporla.sql` | Ocak–Aralık 2026 hesaplandıktan sonra Ekim'de en yüksek maaşı alan ilk 3 personeli listeler |
+| Otomatik testler | `sql/06_testler.sql` | 47 test: ödev örnekleri, dilim sınırları, tüm satırlarda formül tutarlılığı, hata senaryoları |
 
 ---
 
-## Projenin Amacı
+## Hızlı Başlangıç (Docker, tek komut)
 
-X şirketinde çalışan personellerin yıllık sözleşme verileri ve vergi dilimleri kullanılarak, verilen **yıl** ve **ay** için aylık maaş bordrolarının otomatik hesaplanması, `BORDRO` tablosuna kaydedilmesi ve dönemsel raporlama yapılmasıdır.
+Gereken tek şey Docker. Komutlar PowerShell, bash ve Git Bash'te aynıdır.
 
-Proje 3 ana bileşenden oluşur:
-1. **`GELIR_VERGISI_HESAPLA` (PL/SQL Function):** Kümülatif vergi matrahına göre `VERGI_DILIM` tablosundan **parçalı (kademeli) vergi dilimi geçişini** uygulayarak aylık gelir vergisini hesaplar.
-2. **`MAAS_HESAPLA` (PL/SQL Procedure):** Verilen `p_YIL` ve `p_AY` için ilgili yılda sözleşmesi bulunan tüm personellerin SGK, işsizlik, damga vergisi, gelir vergisi, istisna, net ücret ve toplam işveren maliyetini hesaplayıp `BORDRO` tablosuna yazar.
-3. **Ekim 2026 Rapor Sorgusu (`SELECT`):** Ocak–Aralık 2026 dönemi hesaplandıktan sonra Ekim 2026'da en yüksek maaş alan ilk 3 personeli listeler.
+```sh
+git clone https://github.com/hamza-jpg/sgk-4a-maas-hesaplama-plsql.git
+cd sgk-4a-maas-hesaplama-plsql
+docker compose up -d --wait
+docker compose exec -T oracle sqlplus -s -L bordro/bordro@//localhost/FREEPDB1 @00_hepsini_calistir.sql
+```
+
+- `up -d --wait` veritabanı bağlantı kabul edene kadar bekler. İlk çalıştırmada Oracle imajı (~1,3 GB) indirilir; sonraki açılışlar ~20 saniye sürer.
+- İkinci komut şemayı kurar, verileri yükler, function ve procedure'ü derler, Ocak–Aralık 2026 bordrolarını hesaplar, Ekim raporunu basar ve testleri çalıştırır (~1 saniye). Çıktının sonu:
+
+```text
+[PASS] C12 Cagiranin commit edilmemis isi korundu
+------------------------------------------------------------
+TEST SONUCU: 47/47 basarili
+
+Tum adimlar basariyla tamamlandi.
+```
+
+Herhangi bir adımda SQL hatası olursa ya da bir test başarısız olursa işlem durur ve komut sıfırdan farklı çıkış koduyla biter. Komut tekrar tekrar çalıştırılabilir; her seferinde temiz kurulum yapar.
+
+**Kendi aracınızla bağlanmak için** (SQL Developer, DBeaver vb.): Host `localhost`, Port `1521`, Service `FREEPDB1`, Kullanıcı/Şifre `bordro` / `bordro`.
+1521 portu doluysa: `ORACLE_PORT=1522 docker compose up -d --wait` (PowerShell: `$env:ORACLE_PORT=1522; docker compose up -d --wait`).
+
+**Kapatmak ve silmek için:** `docker compose down -v`
+
+### Docker olmadan (mevcut bir Oracle veritabanında)
+
+`sql/` klasöründe SQL*Plus veya SQLcl ile:
+
+```sh
+sqlplus kullanici/sifre@//host:1521/servis @00_hepsini_calistir.sql
+```
+
+SQL Developer kullanılıyorsa `01`–`06` dosyaları sırayla "Run Script" (F5) ile çalıştırılabilir. `01_schema.sql` bağlanılan şemadaki `PERSONEL`, `SOZLESME`, `VERGI_DILIM` ve `BORDRO` tablolarını silip yeniden oluşturur. Sözdizimi Oracle 12c ve sonrasıyla uyumludur (IDENTITY, `FETCH FIRST`); scriptler Oracle 26ai Free üzerinde test edilmiştir.
+
+---
+
+## Proje Yapısı
+
+```text
+.
+├── .github/workflows/test.yml       # Her push'ta Oracle'ı açıp tüm scriptleri ve testleri çalıştırır
+├── docker-compose.yml               # Oracle Database 26ai Free (sürüm sabit, healthcheck'li)
+├── README.md
+└── sql/
+    ├── 00_hepsini_calistir.sql      # 01..06'yı sırayla çalıştırır, hata olursa durur
+    ├── 01_schema.sql                # Tablolar ve kısıtlar (Oracle uyumlu)
+    ├── 02_seed_data.sql             # 20 personel, 2025-2026 sözleşmeleri, vergi dilimleri
+    ├── 03_gelir_vergisi_hesapla.sql # GELIR_VERGISI_HESAPLA fonksiyonu
+    ├── 04_maas_hesapla.sql          # MAAS_HESAPLA prosedürü
+    ├── 05_calistir_ve_raporla.sql   # 12 aylık bordro üretimi, örnek dökümler, Ekim 2026 raporu
+    └── 06_testler.sql               # 47 otomatik test (PASS/FAIL)
+```
 
 ---
 
@@ -68,11 +126,13 @@ erDiagram
     }
 ```
 
+Ödevle gelen ham SQL dosyalarındaki PostgreSQL sözdizimi (`BIGINT`, `~` regex operatörü, `CHECK` içinde `CURRENT_DATE`) Oracle karşılıklarına (`NUMBER`, `REGEXP_LIKE`, sabit tarih alt sınırı) çevrilmiş; `sozlesmeler.sql`'deki `engelli` sütun adı `departman` olarak ve fazladan noktalı virgül düzeltilmiştir. Aynı personele aynı yıl için ikinci sözleşme girilmesini engelleyen `UNIQUE (personel_id, yil)` kısıtı eklenmiştir.
+
 ---
 
 ## Hesaplama Kuralları
 
-Tüm parasal alanlar `NUMERIC(12,2)` (Oracle `NUMBER(12,2)`) formatındadır ve her adımda `ROUND(..., 2)` ile 2 ondalık basamağa yuvarlanır.
+Tüm parasal alanlar `NUMBER(12,2)`'dir ve her adımda `ROUND(..., 2)` ile 2 ondalığa yuvarlanır.
 
 | Alan | Formül | Açıklama |
 |---|---|---|
@@ -81,100 +141,103 @@ Tüm parasal alanlar `NUMERIC(12,2)` (Oracle `NUMBER(12,2)`) formatındadır ve 
 | `ssk_isveren` | `brut_maas × 0.2175` | İşveren payı |
 | `issizlik_isveren` | `brut_maas × 0.02` | İşveren payı |
 | `vergi_matrah` | `brut_maas - ssk_isci - issizlik_isci` | Aylık gelir vergisi matrahı |
-| `kumulatif_vergi_matrahi` | `önceki_aylar_matrah_toplamı + vergi_matrah` | Yıl başından itibaren kümülatif matrah |
-| `aylik_gelir_vergisi` | `GELIR_VERGISI_HESAPLA(yil, matrah, kumulatif)` | Parçalı (kademeli) vergi dilimi hesabı |
+| `kumulatif_vergi_matrahi` | `önceki_aylar_matrah_toplamı + vergi_matrah` | Yıl başından bu aya kadar (bu ay dahil) |
+| `aylik_gelir_vergisi` | `GELIR_VERGISI_HESAPLA(yil, matrah, kumulatif)` | Parçalı (kademeli) dilim hesabı |
 | `gelir_vergisi_istisna` | `4211.00` | Sabit gelir vergisi istisnası |
-| `odenecek_gv` | `GREATEST(aylik_gelir_vergisi - 4211, 0)` | Negatife düşmez |
+| ödenecek GV | `GREATEST(aylik_gelir_vergisi - 4211, 0)` | Negatife düşmez (`BORDRO`'da ayrı sütunu yok) |
 | `damga_vergisi` | `brut_maas × 0.00759` | Çalışan payı |
-| `net_ucret` | `brut - ssk_isci - issizlik_isci - odenecek_gv - damga_vergisi` | Çalışanın eline geçen net tutar |
-| `toplam_maliyet` | `brut + ssk_isveren + issizlik_isveren` | İşverene toplam maliyet |
+| `net_ucret` | `brut - ssk_isci - issizlik_isci - ödenecek_gv - damga_vergisi` | Çalışanın eline geçen |
+| `toplam_maliyet` | `brut + ssk_isveren + issizlik_isveren` | İşverenin toplam yükü |
 
-### Parçalı Vergi Dilimi Geçişi
-Bir ay içerisinde personelin kümülatif vergi matrahı bir dilim sınırını aştığında (örneğin 2026 yılında `190.000 TL` sınırı), o ayın matrahının tamamı üst orandan vergilendirilmez; sınırın altında kalan kısım alt dilim oranıyla, sınırı aşan kısım üst dilim oranıyla hesaplanır.
+### Parçalı vergi dilimi geçişi
 
----
+Bir ayda kümülatif matrah bir dilim sınırını aşarsa o ayın matrahının tamamı üst orandan vergilendirilmez: sınırın altında kalan kısım alt dilim oranıyla, aşan kısım üst dilim oranıyla hesaplanır. Ödevdeki örnek (34.000 TL matrah, kümülatif 170.000 → 204.000 TL):
 
-## Proje Yapısı
+- 20.000 TL × %15 = 3.000 TL
+- 14.000 TL × %20 = 2.800 TL
+- Aylık gelir vergisi = **5.800 TL**
 
-```text
-.
-├── docker-compose.yml                # Oracle Database Free (23ai) kurulumu
-├── README.md                         # Proje dokümantasyonu
-└── sql/                              # Teslime hazır Oracle PL/SQL scriptleri
-    ├── 01_schema.sql                 # Tablolar ve kısıtlar (Oracle uyumlu)
-    ├── 02_seed_data.sql              # 20 personel, 2025-2026 sözleşmeleri ve vergi dilimleri
-    ├── 03_gelir_vergisi_hesapla.sql  # GELIR_VERGISI_HESAPLA fonksiyonu ve birim testleri
-    ├── 04_maas_hesapla.sql           # MAAS_HESAPLA prosedürü
-    └── 05_calistir_ve_raporla.sql    # 12 aylık bordro üretimi ve Ekim 2026 Top 3 raporu
-```
+Fonksiyon bunu genel olarak yapar: `(önceki kümülatif, yeni kümülatif]` aralığını kesiştiği her dilime bölüştürür. Tek ayda birden fazla sınır aşılsa da doğru sonuç verir (test A07).
 
 ---
 
-## Kurulum ve Çalıştırma (Docker + Oracle)
+## Tasarım Kararları
 
-### 1. Oracle Veritabanını Başlatma
-```bash
-docker compose up -d
-```
-Container hazır olduğunda bağlantı bilgileri:
-- **Host:** `localhost`
-- **Port:** `1521`
-- **Service Name:** `FREEPDB1`
-- **Kullanıcı / Şifre:** `bordro` / `bordro`
+| Konu | Karar | Neden |
+|---|---|---|
+| Tek oran mı, parçalı mı? | Parçalı | Ödev dokümanı Bölüm 5 fonksiyonu tek oranla (`matrah × dilim oranı`) tarif ediyor, Bölüm 4'teki örnek ise parçalı hesap istiyor. Örnekle ve gerçek mevzuatla uyumlu olan parçalı hesap seçildi. |
+| Dilim sınırı | `(alt, üst]` yarım açık aralık | Kümülatif tam 190.000 TL'de kalırsa alt dilimde kalır, çift sayım olmaz (test A03). |
+| Son dilim | Üst sınırsız | Tablodaki 9.999.999 bir veri sınırıdır; bu tutarın üzerindeki matrahın vergisiz kalmaması için yılın en yüksek dilimi açık uçlu kabul edilir (test A08). |
+| Dilim tablosunda boşluk | Hata verilir (ORA-20013) | Eksik tanımlı dilimlerle sessizce eksik vergi hesaplanmaz (test A13). |
+| Ayların sırası | Önceki aylar eksikse hata (ORA-20005) | Kümülatif matrah önceki bordrolardan toplanır. Örneğin Ocak–Nisan hesaplanmadan Mayıs çalıştırılırsa vergi yanlış dilimden hesaplanırdı (test C07, C10). |
+| Mükerrer çalıştırma | Dönem varsa hiçbir satır yazılmaz (ORA-20003) | Aynı ay iki kez hesaplanamaz. Yeniden hesaplamak için önce o dönemin kayıtları silinir (test C01–C02). |
+| İşlem bütünlüğü | Dönem ya tamamen yazılır ya hiç yazılmaz | Hata olursa yalnızca prosedür başındaki `SAVEPOINT`'e dönülür; çağıranın önceki işi geri alınmaz (test C11–C12). Başarılı hesaplama sonunda `COMMIT` yapılır (toplu bordro işi). |
+| Sözleşme–personel eşleşmesi | `sicil_no` üzerinden | `PERSONEL_ID` otomatik üretildiğinden sözleşmeler sabit ID yerine sicil numarasıyla bağlanır. |
+| Rapordaki "maaş" | Net ücret | Çalışanın eline geçen tutar. Eşitlikte brüt maaş, sonra sicil no ile sıralanır; sonuç her çalıştırmada aynıdır. |
 
-> **VS Code ile Bağlanma:** *Oracle SQL Developer Extension for VSCode* eklentisini kurup yukarıdaki bilgilerle bağlanabilirsiniz.
+### Hata kodları
 
-### 2. SQL Scriptlerini Sırayla Çalıştırma (PowerShell)
-```powershell
-"EXIT;" | docker exec -i -e NLS_LANG=AMERICAN_AMERICA.AL32UTF8 oracle-bordro sqlplus -s bordro/bordro@localhost:1521/FREEPDB1 '@/sql/01_schema.sql'
-"EXIT;" | docker exec -i -e NLS_LANG=AMERICAN_AMERICA.AL32UTF8 oracle-bordro sqlplus -s bordro/bordro@localhost:1521/FREEPDB1 '@/sql/02_seed_data.sql'
-"EXIT;" | docker exec -i -e NLS_LANG=AMERICAN_AMERICA.AL32UTF8 oracle-bordro sqlplus -s bordro/bordro@localhost:1521/FREEPDB1 '@/sql/03_gelir_vergisi_hesapla.sql'
-"EXIT;" | docker exec -i -e NLS_LANG=AMERICAN_AMERICA.AL32UTF8 oracle-bordro sqlplus -s bordro/bordro@localhost:1521/FREEPDB1 '@/sql/04_maas_hesapla.sql'
-"EXIT;" | docker exec -i -e NLS_LANG=AMERICAN_AMERICA.AL32UTF8 oracle-bordro sqlplus -s bordro/bordro@localhost:1521/FREEPDB1 '@/sql/05_calistir_ve_raporla.sql'
-```
+| Kod | Kaynak | Anlamı |
+|---|---|---|
+| `ORA-20001` | `MAAS_HESAPLA` | Geçersiz yıl |
+| `ORA-20002` | `MAAS_HESAPLA` | Geçersiz ay (1–12 dışı veya NULL) |
+| `ORA-20003` | `MAAS_HESAPLA` | Dönem zaten hesaplanmış (mükerrer) |
+| `ORA-20004` | `MAAS_HESAPLA` | O yıl için sözleşmesi olan personel yok |
+| `ORA-20005` | `MAAS_HESAPLA` | Personelin önceki ay bordrosu eksik (aylar sırayla hesaplanmalı) |
+| `ORA-20010` | `GELIR_VERGISI_HESAPLA` | Parametre NULL |
+| `ORA-20011` | `GELIR_VERGISI_HESAPLA` | Kümülatif matrah aylık matrahtan küçük |
+| `ORA-20012` | `GELIR_VERGISI_HESAPLA` | O yıl için vergi dilimi tanımlı değil |
+| `ORA-20013` | `GELIR_VERGISI_HESAPLA` | Vergi dilimlerinde boşluk veya çakışma var |
+
+### Kapsam ve varsayımlar
+
+Hesaplama ödevde verilen basitleştirilmiş kurallara birebir uyar. Gerçek bir bordro sisteminde aşağıdakiler de ele alınır:
+
+- **Gelir vergisi istisnası:** Ödevde sabit 4.211 TL'dir. Bu tutar, 2026 asgari ücretinin vergi matrahına (28.075,50 TL) %15 uygulanmasıyla bulunan 4.211,33 TL'nin küsuratsız halidir. Mevzuatta istisna, asgari ücretin aynı kümülatif yöntemle hesaplanan gelir vergisidir ve asgari ücretin kümülatif matrahı 190.000 TL'yi aştığı aylarda artar.
+- **Damga vergisi istisnası:** Mevzuatta brüt ücretin asgari ücrete isabet eden kısmı damga vergisinden istisnadır. Ödevde damga vergisi brüt maaşın tamamı üzerinden hesaplanır.
+- **SGK prime esas kazanç tavanı:** Primler bir tavana kadar olan kazanç üzerinden hesaplanır. Bu veri setindeki en yüksek brüt maaş (135.000 TL) tavanın altında kaldığından sonuçları etkilemez.
+- Oranlar ve istisna tutarı ödev gereği prosedürde sabit olarak tutulur. Üretimde bunlar, vergi dilimlerinde olduğu gibi yıla göre bir parametre tablosundan okunur.
 
 ---
 
-## Doğrulama ve Canlı Test Sonuçları
+## Testler
 
-Tüm scriptler **Oracle Database Free (23ai)** üzerinde canlı çalıştırılarak doğrulanmıştır.
+`sql/06_testler.sql` her testi `[PASS]` / `[FAIL]` olarak yazar; bir test bile başarısızsa komut hata koduyla biter. GitHub Actions her push'ta aynı komutu temiz bir Oracle üzerinde çalıştırır (yukarıdaki rozet).
 
-### 1. `GELIR_VERGISI_HESAPLA` Birim Testleri
+| Grup | Kapsam |
+|---|---|
+| **A. Fonksiyon** (13 test) | Ödev örneği (5.800 TL), 180.000 / 190.000 / 200.000 / 240.000 sınır değerleri, 2025 dilimleri, tek ayda üç dilim, açık uçlu son dilim, sıfır matrah, ORA-20010…20013 |
+| **B. 2026 bordroları** (22 test) | 240 satır (12 ay × 20 personel), ödev Bölüm 7 sabit değerleri, Mayıs/Eylül parçalı geçişleri, istisna altı maaş, **240 satırın tamamında** kümülatif matrah, gelir vergisi, net ücret ve maliyet formüllerinin tutarlılığı, Ekim raporu sırası |
+| **C. Prosedür hata yolları** (12 test) | Mükerrer dönem, geçersiz yıl/ay, sözleşmesiz yıl, sıra dışı ay, yarım kalan dönemin tamamen geri alınması, çağıranın işinin korunması |
 
-| Test Senaryosu | Hesaplanan GV (TL) | Beklenen GV (TL) | Durum |
-|---|---:|---:|:---:|
-| PDF Sayfa 2 Örneği (`34.000` matrah, `204.000` kümülatif) | `5.800,00` | `5.800,00` | ✅ |
-| Alt Dilim %15 (`44.625` matrah, `180.000` kümülatif) | `6.693,75` | `6.693,75` | ✅ |
-| Tam Sınır `190.000` (`44.625` matrah, `190.000` kümülatif) | `6.693,75` | `6.693,75` | ✅ |
-| Dilim Aşımı Parçalı (`44.625` matrah, `200.000` kümülatif) | `7.193,75` | `7.193,75` | ✅ |
-| Tamamen %20 Dilimi (`44.625` matrah, `240.000` kümülatif) | `8.925,00` | `8.925,00` | ✅ |
+### Örnek hesap: Ahmet Yılmaz (Brüt 52.500 TL, 2026)
 
-### 2. Örnek Hesap Doğrulaması (Ahmet Yılmaz — Brüt `52.500 TL`, 2026)
+Sabit değerler ödev Bölüm 7 ile birebir aynıdır: `ssk_isci = 7.350,00`, `issizlik_isci = 525,00`, `ssk_isveren = 11.418,75`, `issizlik_isveren = 1.050,00`, `vergi_matrah = 44.625,00`, `damga_vergisi = 398,48`, `toplam_maliyet = 64.968,75`.
 
-Sabit değerler PDF Bölüm 7 ile birebir örtüşmektedir: `ssk_isci = 7.350,00`, `issizlik_isci = 525,00`, `ssk_isveren = 11.418,75`, `issizlik_isveren = 1.050,00`, `vergi_matrah = 44.625,00`, `damga_vergisi = 398,48`, `toplam_maliyet = 64.968,75`.
+| Ay | Kümülatif Matrah (TL) | Aylık GV (TL) | Ödenecek GV (TL) | Net Ücret (TL) | Not |
+|---:|---:|---:|---:|---:|---|
+| 1–4 | `44.625 → 178.500` | `6.693,75` | `2.482,75` | `41.743,77` | %15 dilimi |
+| 5 | `223.125,00` | `8.350,00` | `4.139,00` | `40.087,52` | Parçalı geçiş (`11.500` × %15 + `33.125` × %20) |
+| 6–8 | `267.750 → 357.000` | `8.925,00` | `4.714,00` | `39.512,52` | %20 dilimi |
+| 9 | `401.625,00` | `9.038,75` | `4.827,75` | `39.398,77` | Parçalı geçiş (`43.000` × %20 + `1.625` × %27) |
+| 10–12 | `446.250 → 535.500` | `12.048,75` | `7.837,75` | `36.388,77` | %27 dilimi |
 
-| Ay | Kümülatif Matrah (TL) | Aylık GV (TL) | Net Ücret (TL) | Vergi Dilimi Notu |
-|---:|---:|---:|---:|---|
-| 1–4 | `44.625 → 178.500` | `6.693,75` | `41.743,77` | %15 dilimi |
-| 5 | `223.125,00` | `8.350,00` | `40.087,52` | Parçalı geçiş (`11.500` × %15 + `33.125` × %20) |
-| 6–8 | `267.750 → 357.000` | `8.925,00` | `39.512,52` | %20 dilimi |
-| 9 | `401.625,00` | `9.038,75` | `39.398,77` | Parçalı geçiş (`43.000` × %20 + `1.625` × %27) |
-| 10–12 | `446.250 → 535.500` | `12.048,75` | `36.388,77` | %27 dilimi |
+### Ekim 2026 en yüksek maaşlı ilk 3 personel
 
-### 3. Ekim 2026 En Yüksek Maaşlı İlk 3 Personel Raporu
-
-| Sicil No | Ad Soyad | Departman | Brüt Maaş (TL) | Aylık GV (TL) | Net Ücret (TL) | Toplam Maliyet (TL) |
+| Sicil No | Ad Soyad | Departman | Brüt Maaş (TL) | Ödenecek GV (TL) | Net Ücret (TL) | Toplam Maliyet (TL) |
 |---|---|---|---:|---:|---:|---:|
-| `000120` | Büşra Erdoğan | YONETIM | `135.000,00` | `30.982,50` | `86.953,85` | `167.062,50` |
-| `000106` | Elif Şahin | YONETIM | `120.000,00` | `27.540,00` | `77.760,20` | `148.500,00` |
-| `000116` | Ayşe Korkmaz | FINANS | `112.000,00` | `25.704,00` | `72.856,92` | `138.600,00` |
+| `000120` | Büşra Erdoğan | YONETIM | `135.000,00` | `26.771,50` | `86.953,85` | `167.062,50` |
+| `000106` | Elif Şahin | YONETIM | `120.000,00` | `23.329,00` | `77.760,20` | `148.500,00` |
+| `000116` | Ayşe Korkmaz | FINANS | `112.000,00` | `21.493,00` | `72.856,92` | `138.600,00` |
 
-### 4. Teslim Öncesi Kontrol Listesi
+---
 
-- [x] `PERSONEL` tablosunda 20 personel (10 hazır + 10 ek) var ve `personel_id` değerleri `SOZLESME` ile uyumlu.
-- [x] `SOZLESME`'de 2025 ve 2026 için her personele satır eklenmiş (40 satır; `departman` sütunu ve yazım hataları düzeltilmiş).
-- [x] `GELIR_VERGISI_HESAPLA` fonksiyonu parçalı dilim geçişini ve tam sınır değerlerini (`180.000`, `190.000`, `200.000`, `204.000`) doğru hesaplıyor.
-- [x] `MAAS_HESAPLA` prosedürü Ocak–Aralık 2026 sırayla çalıştırıldı; `BORDRO`'da `12 × 20 = 240` satır mevcut ve mükerrer çalıştırma engelleniyor (`ORA-20003`).
-- [x] Örnek hesaptaki (`52.500 TL`) tüm sabit ve aylık değerler kuruşu kuruşuna örtüşüyor.
-- [x] Ekim 2026 ilk 3 personel `SELECT` sorgusu çalışıyor ve sonucu doğru sıralıyor.
-- [x] Tüm SQL/PL/SQL dosyalarında açıklayıcı yorum satırları (dilim sınırı kuralı, yuvarlama, istisna mantığı) bulunuyor.
+## Teslim Öncesi Kontrol Listesi
+
+- [x] `PERSONEL` tablosunda 20 personel (10 hazır + 10 ek) var; sözleşmeler `sicil_no` üzerinden doğru `personel_id`'ye bağlanıyor.
+- [x] `SOZLESME`'de 2025 ve 2026 için her personele satır var (40 satır; `departman` sütunu ve yazım hataları düzeltildi; yükleme sonrası eksik sözleşme kontrolü yapılıyor).
+- [x] `GELIR_VERGISI_HESAPLA` doğru dilimi buluyor ve dilim geçişlerini parçalı hesaplıyor (180.000, 190.000, 200.000, 204.000, 240.000 ile test edildi).
+- [x] `MAAS_HESAPLA` Ocak–Aralık 2026 sırayla çalıştırıldı; `BORDRO`'da her ay için 20 personelin satırı var (240 satır). Mükerrer ve sıra dışı çalıştırma engelleniyor.
+- [x] Örnek hesaptaki (52.500 TL) tüm değerler kuruşu kuruşuna örtüşüyor.
+- [x] Ekim 2026 ilk 3 personel `SELECT` sorgusu çalışıyor ve sonucu net ücrete göre büyükten küçüğe sıralıyor.
+- [x] Tüm SQL/PL/SQL dosyalarında açıklayıcı yorumlar (dilim sınırı kuralı, yuvarlama, istisna mantığı) var.
