@@ -19,7 +19,7 @@ jobs:
       - name: Tüm scriptleri ve testleri çalıştır
         shell: bash
         run: |
-          docker compose exec -T oracle sqlplus -s -L bordro/bordro@//localhost/FREEPDB1 @00_hepsini_calistir.sql | tee sonuc.txt
+          docker compose exec -T oracle sqlplus -s -L bordro/bordro@//localhost/FREEPDB1 "@00_hepsini_calistir.sql" | tee sonuc.txt
           # SQL*Plus, script dosyası hiç açılamazsa da 0 ile çıkar; bitiş satırı ayrıca aranır
           grep -q "Tum adimlar basariyla tamamlandi" sonuc.txt
 

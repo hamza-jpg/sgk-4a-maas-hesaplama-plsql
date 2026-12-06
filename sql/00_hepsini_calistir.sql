@@ -3,9 +3,10 @@
 -- Tek komutla kurulum, hesaplama, rapor ve otomatik testler
 -- ============================================================================
 -- Kullanım (Docker):
---   docker compose exec -T oracle sqlplus -s -L bordro/bordro@//localhost/FREEPDB1 @00_hepsini_calistir.sql
+--   docker compose exec -T oracle sqlplus -s -L bordro/bordro@//localhost/FREEPDB1 "@00_hepsini_calistir.sql"
 -- Kullanım (kendi Oracle'ınız, SQL*Plus veya SQLcl ile sql/ klasöründe):
---   sqlplus kullanici/sifre@//host:1521/servis @00_hepsini_calistir.sql
+--   sqlplus kullanici/sifre@//host:1521/servis "@00_hepsini_calistir.sql"
+--   (PowerShell'de @ ile başlayan argüman tırnak içinde yazılmalıdır.)
 --
 -- Herhangi bir adımda SQL hatası olursa işlem durur ve SQL*Plus sıfırdan
 -- farklı çıkış koduyla kapanır. Tüm testler geçerse çıkış kodu 0'dır.

@@ -1,12 +1,13 @@
 # Oracle Database 26ai Free (gvenzl/oracle-free, 23.26.4 sürümüne sabitlenmiş)
 #   docker compose up -d --wait     -> veritabanı hazır olana kadar bekler
 #   docker compose down -v          -> container'ı ve veri volume'unu siler
-# Port farklı olsun isterseniz: ORACLE_PORT=1522 docker compose up -d --wait
+# Host portu varsayılan 1522'dir (yerelde çalışan bir Oracle'ın 1521'iyle çakışmaz) ve
+# yalnızca bu bilgisayara açıktır. Başka port için: ORACLE_PORT=1530 docker compose up -d --wait
 services:
   oracle:
     image: gvenzl/oracle-free:23.26.4-slim-faststart
     ports:
-      - "${ORACLE_PORT:-1521}:1521"
+      - "127.0.0.1:${ORACLE_PORT:-1522}:1521"
     environment:
       ORACLE_PASSWORD: oracle
       APP_USER: bordro
@@ -14,7 +15,7 @@ services:
     volumes:
       - oracle_bordro_data:/opt/oracle/oradata
       - ./sql:/sql:ro
-    # exec komutları /sql içinde çalışır: @00_hepsini_calistir.sql her kabukta (PowerShell, bash, Git Bash) aynı yazılır
+    # exec komutları /sql içinde çalışır: "@00_hepsini_calistir.sql" her kabukta (PowerShell, bash, Git Bash) aynı yazılır
     working_dir: /sql
     healthcheck:
       test: ["CMD", "healthcheck.sh"]

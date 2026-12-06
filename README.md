@@ -15,13 +15,13 @@ Verilen **yıl** ve **ay** için personelin SGK, işsizlik, gelir vergisi (küm�
 
 ## Hızlı Başlangıç (Docker, tek komut)
 
-Gereken tek şey Docker. Komutlar PowerShell, bash ve Git Bash'te aynıdır.
+Gereken tek şey Docker. Komutlar PowerShell, bash ve Git Bash'te aynıdır (`"@..."` tırnakları PowerShell için gereklidir).
 
 ```sh
 git clone https://github.com/hamza-jpg/sgk-4a-maas-hesaplama-plsql.git
 cd sgk-4a-maas-hesaplama-plsql
 docker compose up -d --wait
-docker compose exec -T oracle sqlplus -s -L bordro/bordro@//localhost/FREEPDB1 @00_hepsini_calistir.sql
+docker compose exec -T oracle sqlplus -s -L bordro/bordro@//localhost/FREEPDB1 "@00_hepsini_calistir.sql"
 ```
 
 - `up -d --wait` veritabanı bağlantı kabul edene kadar bekler. İlk çalıştırmada Oracle imajı (~1,3 GB) indirilir; sonraki açılışlar ~20 saniye sürer.
@@ -37,8 +37,8 @@ Tum adimlar basariyla tamamlandi.
 
 Herhangi bir adımda SQL hatası olursa ya da bir test başarısız olursa işlem durur ve komut sıfırdan farklı çıkış koduyla biter. Komut tekrar tekrar çalıştırılabilir; her seferinde temiz kurulum yapar.
 
-**Kendi aracınızla bağlanmak için** (SQL Developer, DBeaver vb.): Host `localhost`, Port `1521`, Service `FREEPDB1`, Kullanıcı/Şifre `bordro` / `bordro`.
-1521 portu doluysa: `ORACLE_PORT=1522 docker compose up -d --wait` (PowerShell: `$env:ORACLE_PORT=1522; docker compose up -d --wait`).
+**Kendi aracınızla bağlanmak için** (SQL Developer, DBeaver vb.): Host `localhost`, Port `1522`, Service `FREEPDB1`, Kullanıcı/Şifre `bordro` / `bordro`.
+Varsayılan port, makinede çalışan bir Oracle'ın 1521 portuyla çakışmasın diye 1522'dir ve yalnızca bu bilgisayardan erişilebilir (`127.0.0.1`). 1522 de doluysa başka bir port seçin: `ORACLE_PORT=1530 docker compose up -d --wait` (PowerShell: `$env:ORACLE_PORT=1530; docker compose up -d --wait`).
 
 **Kapatmak ve silmek için:** `docker compose down -v`
 
@@ -57,13 +57,13 @@ sqlplus kullanici/sifre@//host:1521/servis "@00_hepsini_calistir.sql"
 ```sh
 # bash
 export NLS_LANG=AMERICAN_AMERICA.AL32UTF8
-sqlplus kullanici/sifre@//host:1521/servis @00_hepsini_calistir.sql
+sqlplus kullanici/sifre@//host:1521/servis "@00_hepsini_calistir.sql"
 ```
 
 **SQLcl** (`sql/` klasöründe; NLS_LANG gerekmez):
 
 ```sh
-sql kullanici/sifre@//host:1521/servis @00_hepsini_calistir.sql
+sql kullanici/sifre@//host:1521/servis "@00_hepsini_calistir.sql"
 ```
 
 SQLcl sonuç tablolarını kendi biçiminde gösterir (`COLUMN ... FORMAT` ayarlarını uygulamaz); hesaplanan değerler aynıdır.
