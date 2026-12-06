@@ -16,8 +16,24 @@
 --  11. net_ucret        = ROUND(brut - ssk_isci - issizlik_isci - odenecek_gv - damga, 2)
 --  12. toplam_maliyet   = ROUND(brut + ssk_isveren + issizlik_isveren, 2)
 --
--- Not: Kümülatif matrahın doğru birikmesi için ilgili yılın ayları
---      Ocak'tan (1) Aralık'a (12) doğru sırayla çalıştırılmalıdır.
+-- Güvenlik Kuralları:
+--   * Sıralı ay kontrolü: Kümülatif matrah önceki ayların bordrolarından
+--     toplandığı için bir personelin Ocak..(p_AY-1) bordrolarından biri
+--     eksikse vergi sessizce yanlış çıkar. Bu durumda hesaplama yapılmaz
+--     (ORA-20005); aylar Ocak'tan Aralık'a doğru sırayla çalıştırılmalıdır.
+--   * Mükerrer kontrol: Dönem daha önce hesaplanmışsa hiçbir satır
+--     yazılmaz (ORA-20003). Yeniden hesaplamak için önce o dönemin
+--     BORDRO kayıtları silinmelidir.
+--   * İşlem bütünlüğü: Dönem ya tamamen yazılır ya da hiç yazılmaz.
+--     Hata durumunda yalnızca bu prosedürün başında alınan SAVEPOINT'e
+--     dönülür; çağıranın daha önce yaptığı işler geri alınmaz.
+--     Başarılı hesaplamanın sonunda COMMIT yapılır (toplu bordro işi).
+--
+-- Hata kodları:
+--   -20001 Geçersiz yıl          -20002 Geçersiz ay
+--   -20003 Dönem zaten hesaplanmış (mükerrer)
+--   -20004 O yıl için sözleşme yok
+--   -20005 Önceki ayların bordrosu eksik (sıra dışı çalıştırma)
 -- ============================================================================
 
 CREATE OR REPLACE PROCEDURE maas_hesapla (
@@ -45,24 +61,48 @@ CREATE OR REPLACE PROCEDURE maas_hesapla (
     v_odenecek_gv         NUMBER(12,2);
     v_net_ucret           bordro.net_ucret%TYPE;
     v_toplam_maliyet      bordro.toplam_maliyet%TYPE;
+    v_onceki_ay_sayisi    PLS_INTEGER;
+    v_donem_kayit_sayisi  PLS_INTEGER;
     v_kayit_sayisi        PLS_INTEGER := 0;
 BEGIN
+    -- Hata halinde yalnızca bu noktaya dönülür (çağıranın işi korunur).
+    -- İlk komut olmalı: istisna bölümündeki ROLLBACK TO her durumda geçerli olsun.
+    SAVEPOINT sp_maas_hesapla;
+
     -- 1. Girdi parametre doğrulaması
     IF p_yil IS NULL OR p_yil NOT BETWEEN 2000 AND 2100 THEN
         RAISE_APPLICATION_ERROR(-20001, 'Geçersiz yıl değeri: ' || NVL(TO_CHAR(p_yil), 'NULL'));
     END IF;
 
-    IF p_ay IS NULL OR p_ay NOT BETWEEN 1 AND 12 THEN
+    IF p_ay IS NULL OR p_ay NOT BETWEEN 1 AND 12 OR p_ay <> TRUNC(p_ay) THEN
         RAISE_APPLICATION_ERROR(-20002, 'Geçersiz ay değeri (1-12 olmalı): ' || NVL(TO_CHAR(p_ay), 'NULL'));
     END IF;
 
-    -- 2. İlgili yılda sözleşmesi bulunan her personel için Cursor FOR LOOP
+    -- 2. Mükerrer dönem kontrolü (hiçbir satır yazılmadan önce)
+    SELECT COUNT(*)
+      INTO v_donem_kayit_sayisi
+      FROM bordro
+     WHERE yil = p_yil
+       AND ay  = p_ay;
+
+    IF v_donem_kayit_sayisi > 0 THEN
+        RAISE_APPLICATION_ERROR(
+            -20003,
+            p_yil || '/' || LPAD(p_ay, 2, '0') ||
+            ' dönemi için bordro kayıtları zaten mevcut (mükerrer kayıt engellendi).'
+        );
+    END IF;
+
+    -- 3. İlgili yılda sözleşmesi bulunan her personel için Cursor FOR LOOP
     FOR r IN (
-        SELECT personel_id,
-               brut_maas
-          FROM sozlesme
-         WHERE yil = p_yil
-         ORDER BY personel_id
+        SELECT s.personel_id,
+               p.sicil_no,
+               s.brut_maas
+          FROM sozlesme s
+          JOIN personel p
+            ON p.personel_id = s.personel_id
+         WHERE s.yil = p_yil
+         ORDER BY s.personel_id
     ) LOOP
         -- Sabit oranlı kesintiler ve işveren payları (2 ondalığa yuvarlı)
         v_ssk_isci         := ROUND(r.brut_maas * c_ssk_isci_oran, 2);
@@ -74,13 +114,25 @@ BEGIN
         -- Aylık gelir vergisi matrahı
         v_vergi_matrah     := ROUND(r.brut_maas - v_ssk_isci - v_issizlik_isci, 2);
 
-        -- Aynı yılın önceki aylarındaki vergi matrahları toplamı (Ocak'ta 0 döner)
-        SELECT NVL(SUM(vergi_matrah), 0)
-          INTO v_onceki_kum_matrah
+        -- Aynı yılın önceki aylarındaki bordro sayısı ve matrah toplamı (Ocak'ta 0 / 0)
+        SELECT COUNT(*),
+               NVL(SUM(vergi_matrah), 0)
+          INTO v_onceki_ay_sayisi,
+               v_onceki_kum_matrah
           FROM bordro
          WHERE personel_id = r.personel_id
            AND yil = p_yil
            AND ay < p_ay;
+
+        -- Sıralı ay kontrolü: Ocak..(p_AY-1) bordrolarının tamamı mevcut olmalı
+        IF v_onceki_ay_sayisi <> p_ay - 1 THEN
+            RAISE_APPLICATION_ERROR(
+                -20005,
+                'Sicil ' || r.sicil_no || ' için ' || p_yil || ' yılında önceki ' ||
+                (p_ay - 1) || ' aydan yalnızca ' || v_onceki_ay_sayisi ||
+                ' tanesinin bordrosu var. Aylar Ocak''tan itibaren sırayla hesaplanmalıdır.'
+            );
+        END IF;
 
         -- Bu ay dahil kümülatif vergi matrahı
         v_kumulatif_matrah := ROUND(v_onceki_kum_matrah + v_vergi_matrah, 2);
@@ -155,17 +207,27 @@ BEGIN
 
 EXCEPTION
     WHEN DUP_VAL_ON_INDEX THEN
-        -- Aynı personel + yıl + ay için ikinci kez çalıştırıldığında işlemi geri al
-        ROLLBACK;
+        -- Eşzamanlı çalıştırma gibi ön kontrolü atlatan durumlar için ikinci savunma hattı
+        ROLLBACK TO sp_maas_hesapla;
         RAISE_APPLICATION_ERROR(
             -20003,
             p_yil || '/' || LPAD(p_ay, 2, '0') ||
             ' dönemi için bordro kayıtları zaten mevcut (mükerrer kayıt engellendi).'
         );
     WHEN OTHERS THEN
-        ROLLBACK;
+        -- Bu dönem için yazılan satırları geri al, hatayı olduğu gibi ilet
+        ROLLBACK TO sp_maas_hesapla;
         RAISE;
 END maas_hesapla;
 /
 
 SHOW ERRORS PROCEDURE maas_hesapla;
+
+-- Derleme hatası SQL*Plus'ta "WHENEVER SQLERROR" ile yakalanmaz; açıkça kontrol edilir.
+BEGIN
+    FOR r IN (SELECT object_name FROM user_objects
+               WHERE object_name = 'MAAS_HESAPLA' AND status <> 'VALID') LOOP
+        RAISE_APPLICATION_ERROR(-20900, r.object_name || ' derlenemedi.');
+    END LOOP;
+END;
+/
