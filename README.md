@@ -241,3 +241,9 @@ Sabit değerler ödev Bölüm 7 ile birebir aynıdır: `ssk_isci = 7.350,00`, `i
 - [x] Örnek hesaptaki (52.500 TL) tüm değerler kuruşu kuruşuna örtüşüyor.
 - [x] Ekim 2026 ilk 3 personel `SELECT` sorgusu çalışıyor ve sonucu net ücrete göre büyükten küçüğe sıralıyor.
 - [x] Tüm SQL/PL/SQL dosyalarında açıklayıcı yorumlar (dilim sınırı kuralı, yuvarlama, istisna mantığı) var.
+
+---
+
+## Yapay Zekâ Kullanımı
+
+Şema, `GELIR_VERGISI_HESAPLA`, `MAAS_HESAPLA` ve rapor sorgusunun ilk sürümü tarafımdan yazılmıştır. Teslim öncesinde **Claude Code** (Anthropic) kod incelemesi (review) ve düzeltme amacıyla kullanılmıştır: kenar durum testleriyle bulunan üç hatanın (açık uçlu son dilim, sıra dışı ay hesaplaması, hata halinde işlemin geri alınması) düzeltilmesi, otomatik testler (`06_testler.sql`), tek komutluk kurulum, GitHub Actions ve bu README'nin düzenlenmesi bu süreçte yapılmıştır. Tüm değişiklikler tarafımdan incelenip onaylanmıştır.
