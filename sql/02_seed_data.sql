@@ -6,12 +6,15 @@
 -- Notlar:
 -- 1. sozlesmeler.sql içindeki "engelli" sütun adı hatası "departman" olarak
 --    ve 5. personelden sonraki noktalı virgül hatası düzeltilmiştir.
--- 2. personeller.sql NOT2 gereği en az 10 ilave personel (ID 11..20) ve her
---    biri için 2025 & 2026 sözleşme satırları eklenmiştir.
--- 3. PERSONEL_ID otomatik (IDENTITY) üretildiği için sözleşme kayıtları
---    doğrudan sicil_no eşleştirmesiyle de garanti altına alınabilir; burada
---    temiz şema kurulumu sonrası 1..20 ID sıralaması birebir eşleşmektedir.
+-- 2. personeller.sql NOT2 gereği en az 10 ilave personel (sicil 000112..000121)
+--    ve her biri için 2025 & 2026 sözleşme satırları eklenmiştir.
+-- 3. PERSONEL_ID otomatik (IDENTITY) üretildiği için sözleşmeler sabit ID
+--    yerine SICIL_NO üzerinden PERSONEL tablosuna bağlanır. Böylece ID'ler
+--    1'den başlamasa veya sıra değişse de sözleşmeler doğru kişiye gider.
+-- 4. 01_schema.sql ile oluşturulmuş boş tablolara yüklenmek üzere yazılmıştır.
 -- ============================================================================
+
+SET FEEDBACK OFF
 
 -- 1. PERSONEL Kayıtları (1-10: Hazır Personeller)
 INSERT INTO personel (sicil_no, ad, soyad, dogum_tarihi, tc_no, telefon_no) VALUES ('000101', 'Ahmet',   'Yılmaz',   DATE '1990-05-23', '12345678901', '+905321234567');
@@ -37,51 +40,55 @@ INSERT INTO personel (sicil_no, ad, soyad, dogum_tarihi, tc_no, telefon_no) VALU
 INSERT INTO personel (sicil_no, ad, soyad, dogum_tarihi, tc_no, telefon_no) VALUES ('000120', 'Büşra',   'Erdoğan',  DATE '1999-10-02', '10203040506', '+905410000120');
 INSERT INTO personel (sicil_no, ad, soyad, dogum_tarihi, tc_no, telefon_no) VALUES ('000121', 'Hakan',   'Taş',      DATE '1986-03-27', '20304050607', '+905420000121');
 
--- 2. SOZLESME Kayıtları (Personel 1-10: Hazır Veriler, 2025 & 2026)
-INSERT INTO sozlesme (personel_id, yil, brut_maas, departman) VALUES (1,  2025,  45000.00, 'MUHASEBE');
-INSERT INTO sozlesme (personel_id, yil, brut_maas, departman) VALUES (1,  2026,  52500.00, 'MUHASEBE');
-INSERT INTO sozlesme (personel_id, yil, brut_maas, departman) VALUES (2,  2025,  38750.50, 'FINANS');
-INSERT INTO sozlesme (personel_id, yil, brut_maas, departman) VALUES (2,  2026,  61000.00, 'FINANS');
-INSERT INTO sozlesme (personel_id, yil, brut_maas, departman) VALUES (3,  2025,  42300.00, 'MUHASEBE');
-INSERT INTO sozlesme (personel_id, yil, brut_maas, departman) VALUES (3,  2026,  75000.00, 'MUHASEBE');
-INSERT INTO sozlesme (personel_id, yil, brut_maas, departman) VALUES (4,  2025,  53000.00, 'URETIM');
-INSERT INTO sozlesme (personel_id, yil, brut_maas, departman) VALUES (4,  2026,  88500.00, 'URETIM');
-INSERT INTO sozlesme (personel_id, yil, brut_maas, departman) VALUES (5,  2025,  86000.00, 'YONETIM');
-INSERT INTO sozlesme (personel_id, yil, brut_maas, departman) VALUES (5,  2026, 120000.00, 'YONETIM');
-INSERT INTO sozlesme (personel_id, yil, brut_maas, departman) VALUES (6,  2025,  35000.00, 'MUHASEBE');
-INSERT INTO sozlesme (personel_id, yil, brut_maas, departman) VALUES (6,  2026,  50000.00, 'MUHASEBE');
-INSERT INTO sozlesme (personel_id, yil, brut_maas, departman) VALUES (7,  2025,  48750.00, 'FINANS');
-INSERT INTO sozlesme (personel_id, yil, brut_maas, departman) VALUES (7,  2026,  65000.00, 'FINANS');
-INSERT INTO sozlesme (personel_id, yil, brut_maas, departman) VALUES (8,  2025,  52000.00, 'MUHASEBE');
-INSERT INTO sozlesme (personel_id, yil, brut_maas, departman) VALUES (8,  2026,  78000.00, 'MUHASEBE');
-INSERT INTO sozlesme (personel_id, yil, brut_maas, departman) VALUES (9,  2025,  48000.00, 'URETIM');
-INSERT INTO sozlesme (personel_id, yil, brut_maas, departman) VALUES (9,  2026,  81500.00, 'URETIM');
-INSERT INTO sozlesme (personel_id, yil, brut_maas, departman) VALUES (10, 2025,  69000.00, 'YONETIM');
-INSERT INTO sozlesme (personel_id, yil, brut_maas, departman) VALUES (10, 2026, 100000.00, 'YONETIM');
-
--- SOZLESME Kayıtları (Personel 11-20: İlave Personeller, 2025 & 2026)
--- Not: Personel 18 (30.000 TL) istisna sınırının altındaki vergi senaryosunu,
---      Personel 19 (135.000 TL) ve 15 (112.000 TL) üst vergi dilimi geçişlerini test eder.
-INSERT INTO sozlesme (personel_id, yil, brut_maas, departman) VALUES (11, 2025,  44000.00, 'BT');
-INSERT INTO sozlesme (personel_id, yil, brut_maas, departman) VALUES (11, 2026,  68000.00, 'BT');
-INSERT INTO sozlesme (personel_id, yil, brut_maas, departman) VALUES (12, 2025,  62000.00, 'BT');
-INSERT INTO sozlesme (personel_id, yil, brut_maas, departman) VALUES (12, 2026,  94000.00, 'BT');
-INSERT INTO sozlesme (personel_id, yil, brut_maas, departman) VALUES (13, 2025,  39000.00, 'IK');
-INSERT INTO sozlesme (personel_id, yil, brut_maas, departman) VALUES (13, 2026,  56000.00, 'IK');
-INSERT INTO sozlesme (personel_id, yil, brut_maas, departman) VALUES (14, 2025,  58000.00, 'URETIM');
-INSERT INTO sozlesme (personel_id, yil, brut_maas, departman) VALUES (14, 2026,  84000.00, 'URETIM');
-INSERT INTO sozlesme (personel_id, yil, brut_maas, departman) VALUES (15, 2025,  78000.00, 'FINANS');
-INSERT INTO sozlesme (personel_id, yil, brut_maas, departman) VALUES (15, 2026, 112000.00, 'FINANS');
-INSERT INTO sozlesme (personel_id, yil, brut_maas, departman) VALUES (16, 2025,  46500.00, 'MUHASEBE');
-INSERT INTO sozlesme (personel_id, yil, brut_maas, departman) VALUES (16, 2026,  63500.00, 'MUHASEBE');
-INSERT INTO sozlesme (personel_id, yil, brut_maas, departman) VALUES (17, 2025,  51000.00, 'BT');
-INSERT INTO sozlesme (personel_id, yil, brut_maas, departman) VALUES (17, 2026,  72000.00, 'BT');
-INSERT INTO sozlesme (personel_id, yil, brut_maas, departman) VALUES (18, 2025,  26000.00, 'IK');
-INSERT INTO sozlesme (personel_id, yil, brut_maas, departman) VALUES (18, 2026,  30000.00, 'IK');
-INSERT INTO sozlesme (personel_id, yil, brut_maas, departman) VALUES (19, 2025,  95000.00, 'YONETIM');
-INSERT INTO sozlesme (personel_id, yil, brut_maas, departman) VALUES (19, 2026, 135000.00, 'YONETIM');
-INSERT INTO sozlesme (personel_id, yil, brut_maas, departman) VALUES (20, 2025,  54000.00, 'URETIM');
-INSERT INTO sozlesme (personel_id, yil, brut_maas, departman) VALUES (20, 2026,  79000.00, 'URETIM');
+-- 2. SOZLESME Kayıtları (2025 & 2026) — sicil_no ile eşleştirilerek eklenir
+-- Not: 000119 (30.000 TL) istisna sınırının altındaki vergi senaryosunu,
+--      000120 (135.000 TL) ve 000116 (112.000 TL) üst vergi dilimi geçişlerini test eder.
+INSERT INTO sozlesme (personel_id, yil, brut_maas, departman)
+SELECT p.personel_id, v.yil, v.brut_maas, v.departman
+  FROM (
+        SELECT '000101' AS sicil_no, 2025 AS yil,   45000.00 AS brut_maas, 'MUHASEBE' AS departman FROM dual
+        UNION ALL SELECT '000101', 2026,   52500.00, 'MUHASEBE' FROM dual
+        UNION ALL SELECT '000102', 2025,   38750.50, 'FINANS' FROM dual
+        UNION ALL SELECT '000102', 2026,   61000.00, 'FINANS' FROM dual
+        UNION ALL SELECT '000103', 2025,   42300.00, 'MUHASEBE' FROM dual
+        UNION ALL SELECT '000103', 2026,   75000.00, 'MUHASEBE' FROM dual
+        UNION ALL SELECT '000104', 2025,   53000.00, 'URETIM' FROM dual
+        UNION ALL SELECT '000104', 2026,   88500.00, 'URETIM' FROM dual
+        UNION ALL SELECT '000106', 2025,   86000.00, 'YONETIM' FROM dual
+        UNION ALL SELECT '000106', 2026,  120000.00, 'YONETIM' FROM dual
+        UNION ALL SELECT '000107', 2025,   35000.00, 'MUHASEBE' FROM dual
+        UNION ALL SELECT '000107', 2026,   50000.00, 'MUHASEBE' FROM dual
+        UNION ALL SELECT '000108', 2025,   48750.00, 'FINANS' FROM dual
+        UNION ALL SELECT '000108', 2026,   65000.00, 'FINANS' FROM dual
+        UNION ALL SELECT '000109', 2025,   52000.00, 'MUHASEBE' FROM dual
+        UNION ALL SELECT '000109', 2026,   78000.00, 'MUHASEBE' FROM dual
+        UNION ALL SELECT '000110', 2025,   48000.00, 'URETIM' FROM dual
+        UNION ALL SELECT '000110', 2026,   81500.00, 'URETIM' FROM dual
+        UNION ALL SELECT '000111', 2025,   69000.00, 'YONETIM' FROM dual
+        UNION ALL SELECT '000111', 2026,  100000.00, 'YONETIM' FROM dual
+        UNION ALL SELECT '000112', 2025,   44000.00, 'BT' FROM dual
+        UNION ALL SELECT '000112', 2026,   68000.00, 'BT' FROM dual
+        UNION ALL SELECT '000113', 2025,   62000.00, 'BT' FROM dual
+        UNION ALL SELECT '000113', 2026,   94000.00, 'BT' FROM dual
+        UNION ALL SELECT '000114', 2025,   39000.00, 'IK' FROM dual
+        UNION ALL SELECT '000114', 2026,   56000.00, 'IK' FROM dual
+        UNION ALL SELECT '000115', 2025,   58000.00, 'URETIM' FROM dual
+        UNION ALL SELECT '000115', 2026,   84000.00, 'URETIM' FROM dual
+        UNION ALL SELECT '000116', 2025,   78000.00, 'FINANS' FROM dual
+        UNION ALL SELECT '000116', 2026,  112000.00, 'FINANS' FROM dual
+        UNION ALL SELECT '000117', 2025,   46500.00, 'MUHASEBE' FROM dual
+        UNION ALL SELECT '000117', 2026,   63500.00, 'MUHASEBE' FROM dual
+        UNION ALL SELECT '000118', 2025,   51000.00, 'BT' FROM dual
+        UNION ALL SELECT '000118', 2026,   72000.00, 'BT' FROM dual
+        UNION ALL SELECT '000119', 2025,   26000.00, 'IK' FROM dual
+        UNION ALL SELECT '000119', 2026,   30000.00, 'IK' FROM dual
+        UNION ALL SELECT '000120', 2025,   95000.00, 'YONETIM' FROM dual
+        UNION ALL SELECT '000120', 2026,  135000.00, 'YONETIM' FROM dual
+        UNION ALL SELECT '000121', 2025,   54000.00, 'URETIM' FROM dual
+        UNION ALL SELECT '000121', 2026,   79000.00, 'URETIM' FROM dual
+       ) v
+  JOIN personel p
+    ON p.sicil_no = v.sicil_no;
 
 -- 3. VERGI_DILIM Kayıtları (2025 & 2026)
 INSERT INTO vergi_dilim (yil, dilim_1, dilim_2, oran) VALUES (2025,       0.00,  158000.00, 15);
@@ -97,6 +104,24 @@ INSERT INTO vergi_dilim (yil, dilim_1, dilim_2, oran) VALUES (2026, 1500000.00, 
 INSERT INTO vergi_dilim (yil, dilim_1, dilim_2, oran) VALUES (2026, 5300000.00, 9999999.00, 40);
 
 COMMIT;
+
+SET FEEDBACK ON
+
+-- Yükleme doğrulaması: her personelin 2025 ve 2026 sözleşmesi olmalı
+DECLARE
+    v_eksik PLS_INTEGER;
+BEGIN
+    SELECT COUNT(*)
+      INTO v_eksik
+      FROM personel p
+     CROSS JOIN (SELECT 2025 AS yil FROM dual UNION ALL SELECT 2026 FROM dual) y
+     WHERE NOT EXISTS (SELECT 1 FROM sozlesme s
+                        WHERE s.personel_id = p.personel_id AND s.yil = y.yil);
+    IF v_eksik > 0 THEN
+        RAISE_APPLICATION_ERROR(-20901, v_eksik || ' personel/yıl için sözleşme eksik.');
+    END IF;
+END;
+/
 
 SELECT 'PERSONEL'    AS tablo, COUNT(*) AS kayit_sayisi FROM personel
 UNION ALL
