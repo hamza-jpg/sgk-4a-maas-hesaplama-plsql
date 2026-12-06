@@ -1,0 +1,16 @@
+services:
+  oracle:
+    image: gvenzl/oracle-free:slim-faststart
+    container_name: oracle-bordro
+    ports:
+      - "1521:1521"
+    environment:
+      - ORACLE_PASSWORD=oracle
+      - APP_USER=bordro
+      - APP_USER_PASSWORD=bordro
+    volumes:
+      - oracle_bordro_data:/opt/oracle/oradata
+      - ./sql:/sql
+
+volumes:
+  oracle_bordro_data:

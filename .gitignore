@@ -1,0 +1,15 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+desktop.ini
+~$*
+*.swp
+*.swo
+.vscode/*
+!.vscode/extensions.json
+
+# Oracle / SQL logs & spool outputs
+*.log
+*.lst
+*.trc
+*.trm
