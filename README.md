@@ -98,15 +98,14 @@ Bir ay içerisinde personelin kümülatif vergi matrahı bir dilim sınırını 
 
 ```text
 .
-├── docker-compose.yml            # Oracle Database Free (23ai) kurulumu
-├── README.md                     # Proje dokümantasyonu
-├── sql/                          # Teslime hazır Oracle PL/SQL scriptleri
-│   ├── 01_schema.sql             # Tablolar ve kısıtlar (Oracle uyumlu)
-│   ├── 02_seed_data.sql          # 20+ personel, 2025-2026 sözleşmeleri ve vergi dilimleri
-│   ├── 03_gelir_vergisi_hesapla.sql  # GELIR_VERGISI_HESAPLA fonksiyonu ve birim testleri
-│   ├── 04_maas_hesapla.sql       # MAAS_HESAPLA prosedürü
-│   └── 05_calistir_ve_raporla.sql    # 12 aylık bordro üretimi ve Ekim 2026 Top 3 raporu
-└── ...                           # Ders sunumu ve orijinal ödev dosyaları
+├── docker-compose.yml                # Oracle Database Free (23ai) kurulumu
+├── README.md                         # Proje dokümantasyonu
+└── sql/                              # Teslime hazır Oracle PL/SQL scriptleri
+    ├── 01_schema.sql                 # Tablolar ve kısıtlar (Oracle uyumlu)
+    ├── 02_seed_data.sql              # 20 personel, 2025-2026 sözleşmeleri ve vergi dilimleri
+    ├── 03_gelir_vergisi_hesapla.sql  # GELIR_VERGISI_HESAPLA fonksiyonu ve birim testleri
+    ├── 04_maas_hesapla.sql           # MAAS_HESAPLA prosedürü
+    └── 05_calistir_ve_raporla.sql    # 12 aylık bordro üretimi ve Ekim 2026 Top 3 raporu
 ```
 
 ---

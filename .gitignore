@@ -13,3 +13,6 @@ desktop.ini
 *.lst
 *.trc
 *.trm
+
+# Ders dokümanları ve orijinal ödev dosyaları (yerelde saklanır)
+referanslar/
