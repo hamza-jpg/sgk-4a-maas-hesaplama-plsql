@@ -11,6 +11,23 @@ Verilen **yıl** ve **ay** için personelin SGK, işsizlik, gelir vergisi (küm�
 | Ekim 2026 raporu (`SELECT`) | `sql/05_calistir_ve_raporla.sql` | Ocak–Aralık 2026 hesaplandıktan sonra Ekim'de en yüksek maaşı alan ilk 3 personeli listeler |
 | Otomatik testler | `sql/06_testler.sql` | 48 test: ödev örnekleri, dilim sınırları, tüm satırlarda formül tutarlılığı, Türkçe karakterler, hata senaryoları |
 
+## İçindekiler
+
+- [Hızlı Başlangıç (Docker, tek komut)](#hızlı-başlangıç-docker-tek-komut)
+  - [Docker olmadan](#docker-olmadan-mevcut-bir-oracle-veritabanında)
+- [Proje Yapısı](#proje-yapısı)
+- [Veritabanı Şeması (ER Diyagramı)](#veritabanı-şeması-er-diyagramı)
+- [Hesaplama Kuralları](#hesaplama-kuralları)
+  - [Parçalı vergi dilimi geçişi](#parçalı-vergi-dilimi-geçişi)
+- [Tasarım Kararları](#tasarım-kararları)
+  - [Hata kodları](#hata-kodları)
+  - [Kapsam ve varsayımlar](#kapsam-ve-varsayımlar)
+- [Testler](#testler)
+  - [Örnek hesap: Ahmet Yılmaz](#örnek-hesap-ahmet-yılmaz-brüt-52500-tl-2026)
+  - [Ekim 2026 en yüksek maaşlı ilk 3 personel](#ekim-2026-en-yüksek-maaşlı-ilk-3-personel)
+- [Teslim Öncesi Kontrol Listesi](#teslim-öncesi-kontrol-listesi)
+- [Yapay Zekâ Kullanımı](#yapay-zekâ-kullanımı)
+
 ---
 
 ## Hızlı Başlangıç (Docker, tek komut)
